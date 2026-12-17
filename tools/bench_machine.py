@@ -2,7 +2,8 @@
 """Single-machine bench for the WAMCES device records.
 
 The full case is 3809 buses and RAMSES free builds refuse anything above 1000,
-so the converted `SYNC_MACH` / `EXC ST1A_PSS2B` / `TOR TGOV1` records cannot be
+so the converted `SYNC_MACH` / `EXC ST1C` / `PSS PSS2C` /
+`TOR TGOV1` records cannot be
 exercised at full size without a licence. This builds a two-bus case carrying
 *the same records*, produced by the same functions in wamces_to_ramses.py, so
 that record syntax, parameter order and model initialisation are all checked
@@ -19,7 +20,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from wamces_to_ramses import exc_st1a_pss2b, tor_tgov1, read_csv  # noqa: E402
+from wamces_to_ramses import exc_st1c, pss_pss2c, tor_tgov1, read_csv  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -57,7 +58,8 @@ def build(csv_dir):
         "SLACK B1 ;\n"
     )
 
-    exc = " ".join(f"{v:g}" for _, v in exc_st1a_pss2b(avr, pss))
+    exc = " ".join(f"{v:g}" for _, v in exc_st1c(avr))
+    stab = " ".join(f"{v:g}" for _, v in pss_pss2c(pss))
     tor = " ".join(f"{v:g}" for _, v in tor_tgov1(tur))
     (BENCH / "bench_dyn.dat").write_text(
         "! Same device records as wamces_dyn.dat, on one machine.\n"
@@ -71,7 +73,8 @@ def build(csv_dir):
         f"{float(mac['Xq2']):g} 0. 0. {float(mac['Ra']):g} "
         f"{float(mac['Td01']):g} {float(mac['Td02']):g} "
         f"{float(mac['Tq01']):g} {float(mac['Tq02']):g}\n"
-        f"   EXC ST1A_PSS2B {exc}\n"
+        f"   EXC ST1C {exc}\n"
+        f"   PSS PSS2C {stab}\n"
         f"   TOR TGOV1 {tor} ;\n"
     )
 

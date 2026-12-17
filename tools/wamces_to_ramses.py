@@ -185,53 +185,64 @@ def write_lfres(path, buses, sol):
 # from data_avr / data_pss / data_tur; the rest are the settings that make the
 # stock model reduce to the WAMCES structure.
 
-def exc_st1a_pss2b(avr, pss):
-    """ST1A + PSS2B parameters reproducing the WAMCES AVR and PSS exactly.
+def exc_st1c(avr):
+    """ST1C parameters reproducing the WAMCES AVR exactly (IEEE 421.5-2016).
 
-    The AVR maps one-to-one: ST1A's amplifier block is KA/(1+sTA), and that lag
-    plays the role of the WAMCES exciter constant TE. The second lead-lag is
-    bypassed with TC1 = TB1 = 0 and rate feedback disabled with KF = 0.
-
-    The PSS is the degenerate PSS2B that WAMCES implements: no ramp-tracking
-    filter (T8 = T9 = 0) and KS3 = 1, which makes the power path cancel
-    identically and leaves a speed-only stabilizer. Verified against the
-    Simulink wiring: Add is (speed + KS3*power), Add1 subtracts power.
-    WAMCES has two washouts on speed and one on power, so T6 = TW4 = 0.
+    ST1C's amplifier block is KA/(1+sTA), and that lag plays the role of the
+    WAMCES exciter constant TE. The second lead-lag is bypassed with
+    TC1 = TB1 = 0, rate feedback is disabled with KF = 0, and the limits are
+    opened out because WAMCES models none. The stabilizer goes in the PSS slot
+    (PSS_LOC = 1, at the summing point).
     """
     return [
-        ("Kv", 1.0), ("Rc", 0.0), ("Xc", 0.0),
+        ("RC", 0.0), ("XC", 0.0),
         ("TR", float(avr["Tr"])),                  # WAMCES
-        ("UEL", 1.0), ("VIMIN", -WIDE), ("VIMAX", WIDE), ("VUEL", 0.0),
-        ("TC", float(avr["TA"])),                  # WAMCES lead
-        ("TB", float(avr["TB"])),                  # WAMCES lag
-        ("TC1", 0.0), ("TB1", 0.0),                # second lead-lag bypassed
         ("KA", float(avr["KA"])),                  # WAMCES
         ("TA", float(avr["TE"])),                  # WAMCES exciter lag
-        ("VAMIN", -WIDE), ("VAMAX", WIDE), ("VRMIN", -WIDE), ("VRMAX", WIDE),
-        ("KC", 0.0), ("KF", 0.0), ("TF", 1.0),     # rate feedback off (TF nonzero, KF zero)
-        ("KLR", 0.0), ("ILR", 0.0),
-        ("speedinput", 1.0),                       # VSI1 = speed, VSI2 = power
+        ("TB", float(avr["TB"])),                  # WAMCES lag
+        ("TC", float(avr["TA"])),                  # WAMCES lead
+        ("TB1", 0.0), ("TC1", 0.0),                # second lead-lag bypassed
+        ("VRMAX", WIDE), ("VRMIN", -WIDE), ("VAMAX", WIDE), ("VAMIN", -WIDE),
+        ("VIMAX", WIDE), ("VIMIN", -WIDE),
+        ("KF", 0.0), ("TF", 1.0),                  # rate feedback off (TF nonzero, KF zero)
+        ("KC", 0.0), ("KLR", 0.0), ("ILR", 0.0),
+        ("PSS_LOC", 1), ("OEL_LOC", 1), ("UEL_LOC", 1), ("SCL_LOC", 1),
+    ]
+
+
+def pss_pss2c(pss):
+    """PSS2C parameters reproducing the WAMCES PSS exactly.
+
+    The PSS is the degenerate dual-input stabilizer that WAMCES implements: no
+    ramp-tracking filter (T8 = T9 = 0, M = 5, N = 1) and KS3 = 1, which makes
+    the power path cancel identically and leaves a speed-only stabilizer.
+    Verified against the Simulink wiring: Add is (speed + KS3*power), Add1
+    subtracts power. WAMCES has two washouts on speed and one on power, so
+    T6 = TW4 = 0. Input 1 is speed (IC1 = 1), input 2 electrical power (IC2 = 2).
+    """
+    return [
+        ("IC1", 1), ("VSI1max", WIDE), ("VSI1min", -WIDE),
         ("TW1", float(pss["TW1"])), ("TW2", float(pss["TW2"])),
         ("T6", 0.0),                               # no speed transducer in WAMCES
+        ("IC2", 2), ("VSI2max", WIDE), ("VSI2min", -WIDE),
         ("TW3", float(pss["TW3"])),
         ("TW4", 0.0),                              # single washout on power
         ("T7", float(pss["T7"])),
         ("KS2", float(pss["KS2"])), ("KS3", float(pss["KS3"])),
-        ("T8", 0.0), ("T9", 0.0),                  # ramp-tracking filter bypassed
+        ("T8", 0.0), ("T9", 0.0), ("M", 5), ("N", 1),  # ramp-tracking filter bypassed
         ("KS1", float(pss["KS1"])),
         ("T1", float(pss["T1"])), ("T2", float(pss["T2"])),
         ("T3", float(pss["T3"])), ("T4", float(pss["T4"])),
-        ("T10", 0.0), ("T11", 0.0),                # third lead-lag unused
-        ("VS1MIN", -WIDE), ("VS1MAX", WIDE),
-        ("VS2MIN", -WIDE), ("VS2MAX", WIDE),
-        ("VSTMIN", -WIDE), ("VSTMAX", WIDE),
+        ("T10", 0.0), ("T11", 0.0), ("T12", 0.0), ("T13", 0.0),  # third and fourth lead-lags unused
+        ("VSTmax", WIDE), ("VSTmin", -WIDE),
+        ("PPSSon", 0.0), ("PPSSoff", 0.0),         # always on
     ]
 
 
 def tor_tgov1(tur):
     """TGOV1 parameters. WAMCES models no valve limits and no turbine damping,
     so VMAX/VMIN are opened out and Dt is zero. Parameter order follows the
-    prm() contract of tor_TGOV1D.f90, not the published usage example."""
+    prm() contract of tor_TGOV1.f90, not the published usage example."""
     return [
         ("R", float(tur["R"])), ("T1", float(tur["T1"])),
         ("VMAX", WIDE), ("VMIN", -WIDE),
@@ -411,7 +422,8 @@ def write_dyn(path, buses, machines, avrs, psss, turs, gfms, gfls, pmus, sol, fn
         snom, uprated = effective_rating(mac, sol)
         n_uprated += uprated
 
-        exc = " ".join(f"{v:g}" for _, v in exc_st1a_pss2b(avrs[k], psss[k]))
+        exc = " ".join(f"{v:g}" for _, v in exc_st1c(avrs[k]))
+        stab = " ".join(f"{v:g}" for _, v in pss_pss2c(psss[k]))
         tor = " ".join(f"{v:g}" for _, v in tor_tgov1(turs[k]))
 
         out.append(
@@ -425,7 +437,8 @@ def write_dyn(path, buses, machines, avrs, psss, turs, gfms, gfls, pmus, sol, fn
             f"{float(mac['Td01']):g} {float(mac['Td02']):g} "
             f"{float(mac['Tq01']):g} {float(mac['Tq02']):g}"
         )
-        out.append(f"   EXC ST1A_PSS2B {exc}")
+        out.append(f"   EXC ST1C {exc}")
+        out.append(f"   PSS PSS2C {stab}")
         out.append(f"   TOR TGOV1 {tor} ;")
 
     # --- converters and PMUs -------------------------------------------------
@@ -487,7 +500,7 @@ def main():
     print(f"transfos   {counts['transfo']}")
     print(f"generators {counts['gener']} (slack at bus {slack_id})")
     print(f"LFRESV     {n_lfresv}")
-    print(f"SYNC_MACH  {n_mach} (EXC ST1A_PSS2B + TOR TGOV1)")
+    print(f"SYNC_MACH  {n_mach} (EXC ST1C + PSS PSS2C + TOR TGOV1)")
     print(f"  up-rated {n_uprated} machines dispatched above {MAX_LOADING:.0%} of nameplate")
     print(f"INJEC GFOR {n_gfm}\nINJEC GFOL {n_gfl}\nINJEC PMU  {n_pmu}")
 

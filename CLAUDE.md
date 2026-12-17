@@ -129,7 +129,7 @@ Decided: use registered library models wherever they exist, accept that converte
 | WAMCES | n | RAMSES record | Notes |
 |---|---|---|---|
 | Synchronous machine | 618 | `SYNC_MACH` | parameter for parameter |
-| AVR + PSS | 618 | `EXC ST1A_PSS2B` | exact, see below |
+| AVR + PSS | 618 | `EXC ST1C` + `PSS PSS2C` | exact, see below |
 | Turbine | 618 | `TOR TGOV1` | `VMAX`/`VMIN`/`Dt` take defaults |
 | Grid-forming converter | 300 | `INJEC GFOR` | swing dynamics map exactly, see below; voltage loop does not |
 | Grid-following converter | 500 | `INJEC GFOL` | power loops map one-to-one; the PI PLL collapses to a first-order `tau` |
@@ -153,9 +153,9 @@ Every converter and PMU is dispatched at zero, so all three take `FP = FQ = 0` w
 
 What does *not* carry across is the voltage loop: WAMCES regulates terminal voltage with a PI (`Kvp`, `Kvi`) on a `Tr`-lagged measurement, and `inj_GFOR`'s ten data parameters expose no voltage-loop gains. Swing behaviour is faithful; voltage-regulation dynamics are not.
 
-**The AVR needs no new model.** It looks like a gap because `ST1A` is a static exciter, but its amplifier block is `KA/(1+sTA)`, and that lag plays exactly the role of the WAMCES `TE`. The mapping is `Tr -> TR`, `TA -> TC`, `TB -> TB`, `KA -> KA`, `TE -> TA`, with `TC1 = TB1 = 0` to bypass the second lead-lag, `KF = 0` and `TF = 1` to disable rate feedback, and the limits opened out because WAMCES models none. The WAMCES PSS parameter set is a strict subset of PSS2B. `EXC ST1A` records in `stepss-GB-Network` use the same zero-bypass idiom.
+**The AVR needs no new model.** It looks like a gap because `ST1C` (IEEE 421.5-2016) is a static exciter, but its amplifier block is `KA/(1+sTA)`, and that lag plays exactly the role of the WAMCES `TE`. The mapping is `Tr -> TR`, `TA -> TC`, `TB -> TB`, `KA -> KA`, `TE -> TA`, with `TC1 = TB1 = 0` to bypass the second lead-lag, `KF = 0` and `TF = 1` to disable rate feedback, and the limits opened out because WAMCES models none. The stabilizer sits in the `PSS` slot of `SYNC_MACH` as `PSS2C`, whose parameter set the WAMCES PSS is a strict subset of, and `PSS_LOC = 1` adds its output at the summing point. Up to RAMSES 3.88 the same pair was one exciter model, `ST1A_PSS2B`; the records were converted with `Scripts/model-migration/ieee.py` in stepss-test-systems, and the converted run matches the old one (rotor speeds to 4e-8, voltages to 4e-7). `EXC ST1C` records in `stepss-GB-Network` use the same zero-bypass idiom.
 
-The governor's data-file name is `TGOV1`, but the source file is `tor_TGOV1D.f90`: the dispatcher maps `case('tor_TGOV1')` to `tor_TGOV1D`. Do not go looking for `tor_TGOV1.f90`.
+The governor is `TGOV1` of IEEE PES-TR1, source `models/tor/ieee/tor_TGOV1.f90` in stepss-ramses. Its older twin `TGOV1D` is retired.
 
 ### The machines, and what the mapping rests on
 
@@ -170,7 +170,7 @@ Three choices that are not forced by the data:
 - **Ratings are the up-rated ones, not `data_sm.csv`'s `Sr`.** `wamces_script.m` refuses to leave a machine dispatched above 80 % of nameplate and silently rewrites the rating to `sqrt(P^2+Q^2)/0.8`. It touches **39 of the 618 machines**, the worst at 293 % loading, whose rating goes from 100 to 366.4 MVA. This is not bookkeeping: `H` is per unit on the rating, so an up-rated machine's absolute inertia moves with it, as does its turbine base. `effective_rating()` reproduces the loop; its 39 indices and the worst-case loading match MATLAB's own printout to six decimals.
 - **Every limit opened out** (`VMAX`, `VMIN`, `VIMIN/MAX`, `VAMIN/MAX`, `VRMIN/MAX`, `VS*`), because WAMCES models no limiter anywhere, and `Dt = 0`.
 
-**The PSS is speed-only, and that is faithful rather than a simplification.** WAMCES wires it as `Add = speed + KS3 * power` then `Add1 = Add - power`, so with `KS3 = 1` the power path cancels identically. It has two washouts on speed, one on power, no transducer lag on speed and no ramp-tracking filter. RAMSES's PSS2B has the same topology, so setting `T6 = TW4 = T8 = T9 = T10 = T11 = 0` reproduces it exactly, including the cancellation. Do not "fix" the bypassed ramp-tracking filter into something active: that would make the power path stop cancelling and change the stabilizer.
+**The PSS is speed-only, and that is faithful rather than a simplification.** WAMCES wires it as `Add = speed + KS3 * power` then `Add1 = Add - power`, so with `KS3 = 1` the power path cancels identically. It has two washouts on speed, one on power, no transducer lag on speed and no ramp-tracking filter. RAMSES's PSS2C has the same topology, so setting `T6 = TW4 = T8 = T9 = T10 = T11 = T12 = T13 = 0` (with `M = 5`, `N = 1`, `IC1 = 1` speed, `IC2 = 2` power) reproduces it exactly, including the cancellation. Do not "fix" the bypassed ramp-tracking filter into something active: that would make the power path stop cancelling and change the stabilizer.
 
 ### Running the full case needs RAMSES 3.82 or newer
 
@@ -192,7 +192,7 @@ Observing the injectors needs `INJEC *` in the observables file alongside `SYNC 
 
 ### The small bench
 
-`tools/bench_machine.py` builds a two-bus case carrying *the same* `SYNC_MACH`, `EXC ST1A_PSS2B` and `TOR TGOV1` records, generated by the same functions, and runs it flat for 20 s. It exercises record syntax, parameter order and model initialisation under the 1000-bus free limit, so it stays useful on a machine that cannot run the full case at all. It currently passes with every state flat to 1e-14: rotor speed exactly 1.0, mechanical torque equal to electromagnetic torque, no drift. Run it after any change to the device mapping.
+`tools/bench_machine.py` builds a two-bus case carrying *the same* `SYNC_MACH`, `EXC ST1C`, `PSS PSS2C` and `TOR TGOV1` records, generated by the same functions, and runs it flat for 20 s. It exercises record syntax, parameter order and model initialisation under the 1000-bus free limit, so it stays useful on a machine that cannot run the full case at all. It currently passes with every state flat to 1e-14: rotor speed exactly 1.0, mechanical torque equal to electromagnetic torque, no drift. Run it after any change to the device mapping.
 
 Note that RAMSES reports field voltage in the machine's own Park per-unit system, not the air-gap-voltage normalisation, so `FV` around 0.0014 pu against `FC` around 1.06 pu is correct and not a base error: it is `Rf * if` with `Rf` about 0.0012 pu.
 
