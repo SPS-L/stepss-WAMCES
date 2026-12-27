@@ -1,6 +1,6 @@
 # WAMCES: European Power System for Wide-Area Monitoring and Control
 
-> **Source.** The WAMCES model is the work of R. Musca, M. G. Ippolito and E. Riva Sanseverino (University of Palermo). It is described in R. Musca, M. G. Ippolito and E. Riva Sanseverino, "Dynamic Model of the European Power System for Wide-Area Monitoring and Control Applications," *Electricity*, vol. 7, no. 2, art. 28, 2026, [doi:10.3390/electricity7020028](https://doi.org/10.3390/electricity7020028), and its data and MATLAB/Simulink implementation are published on Zenodo, [record 18721887](https://zenodo.org/records/18721887), under CC BY. This repository is a conversion of that model to RAMSES format; please cite the paper and the Zenodo record when using it.
+Conversion to RAMSES and HELIOS format of the WAMCES model of R. Musca, M. G. Ippolito and E. Riva Sanseverino (University of Palermo), published on Zenodo ([doi:10.5281/zenodo.18721887](https://doi.org/10.5281/zenodo.18721887)) under CC BY 4.0. See [License and attribution](#license-and-attribution).
 
 **A dynamic model of the Continental European power system built for wide-area monitoring and control studies, converted to RAMSES format.**
 
@@ -33,11 +33,11 @@ What distinguishes it from other European models is that the measurement and con
 | `reference/matlab_fig15_area_means.csv` | The upstream MATLAB run reduced to area-mean frequencies and its oscillation energy, for the Figure 15 comparison |
 | `tools/export_matlab_reference.py` | Regenerates that file from `model/wamces_reference.mat`, which a run of the MATLAB model writes |
 
-`license.dat`, the extracted `model/` and `original-data/csv/` folders, the notebook's `runs/` folder and all simulation outputs are git-ignored.
+`license.dat`, the extracted `model/` and `original-data/csv/` folders, the notebook's `runs/` folder and all simulation outputs are not tracked.
 
 ## Quick Start
 
-The network exceeds the 1000-bus limit of free RAMSES builds, so a dynamic run needs a full licence. Put the `$LICENSE` record in `license.dat`, which is git-ignored, and add it as an extra data file. HELIOS has no bus limit, so the power flow half runs without one.
+The network exceeds the 1000-bus limit of free RAMSES builds, so a dynamic run needs a full licence. Put the `$LICENSE` record in `license.dat`, which is not tracked, and add it as an extra data file. HELIOS has no bus limit, so the power flow half runs without one.
 
 With [stepss](https://stepss.sps-lab.org/python/):
 
@@ -87,9 +87,9 @@ The conversion is validated against the source model in four independent ways:
 - the admittance matrix rebuilt from `wamces_lf.dat` matches the MATLAB one to 3.9e-10 relative, with an identical sparsity pattern;
 - HELIOS solving the network from cold reproduces the published operating point to 7.4e-5 pu in magnitude and 0.013 degrees in angle;
 - feeding `wamces_lfres.dat` back as input converges in one Newton iteration, the round-trip property that says the data and its voltages belong together;
-- the 39 machines the upstream script silently up-rates are reproduced with the same indices and the same loading figures.
+- the 39 machines that the upstream script up-rates are reproduced with the same indices and the same loading figures.
 
-**Every disturbance case runs, with the full plant.** Since stepss 3.83 the grid-following converters no longer stall on their current limiter under a disturbance (it was a solver-robustness defect in RAMSES, fixed in 3.83), and the 1000 MW step runs 51 s in about 40 s with all 800 converters and 1573 PMUs in service; on the machines alone it takes about 20 s. `PaperReplication.ipynb` reproduces every simulation of the paper on this basis. Against the upstream MATLAB run of the same case, the oscillation energy and the West to East inter-area mode agree closely; the notebook records where and why the replication departs.
+**Every disturbance case runs, with the full plant.** The 1000 MW step runs 51 s in about 40 s with all 800 converters and 1573 PMUs in service; on the machines alone it takes about 20 s. `PaperReplication.ipynb` reproduces every simulation of the paper on this basis. Against the upstream MATLAB run of the same case, the oscillation energy and the West to East inter-area mode agree closely; the notebook records where and why the replication departs.
 
 **Requires RAMSES 3.82 or newer, and 3.83 for any disturbance with the converters in service.** Engines before 3.82 stop while reading the network and report the 1000-bus limit whatever licence is present, and they cannot hold this system's Jacobian.
 
@@ -107,16 +107,26 @@ The data formats are documented in the STEPSS user guide at [stepss.sps-lab.org]
 
 ## Data source and citation
 
-The model is published by its authors on Zenodo and described in an open-access paper. Please cite both if you use it:
+The model is published by its authors on Zenodo and described in an open-access paper. Cite both when using it:
 
 > R. Musca, M. G. Ippolito and E. Riva Sanseverino, "Dynamic Model of the European Power System for Wide-Area Monitoring and Control Applications," *Electricity*, vol. 7, no. 2, art. 28, 2026. [https://doi.org/10.3390/electricity7020028](https://doi.org/10.3390/electricity7020028)
 
 - Paper: [https://www.mdpi.com/3822552](https://www.mdpi.com/3822552)
-- Model data: [https://zenodo.org/records/18721887](https://zenodo.org/records/18721887)
+- Model data: R. Musca, "WAMCES - Wide-Area Monitoring and Control of the European power System," Zenodo, 2026. [https://doi.org/10.5281/zenodo.18721887](https://doi.org/10.5281/zenodo.18721887)
 
-## License
+## License and attribution
 
-The model data is the work of its authors at the University of Palermo and is distributed under the Creative Commons Attribution licence (CC BY) through the paper and the Zenodo record. **This folder therefore carries no `LICENSE` file of its own**, unlike the test systems authored by SPS-L: relicensing third-party data would assert rights SPS-L does not hold. The archives in `original-data/` are unmodified, and the converted data files derived from them carry the same attribution.
+The WAMCES model is © its authors (R. Musca, M. G. Ippolito and E. Riva Sanseverino, University of Palermo) and is distributed on Zenodo under the [Creative Commons Attribution 4.0 International licence](https://creativecommons.org/licenses/by/4.0/) (CC BY 4.0), [doi:10.5281/zenodo.18721887](https://doi.org/10.5281/zenodo.18721887). The paper in `doc/` is an open-access article of the same authors under CC BY 4.0.
+
+| Content | Licence | Changes to the original |
+|---|---|---|
+| `original-data/` | CC BY 4.0, Musca et al. | none; the two archives are as distributed on Zenodo |
+| `doc/electricity-07-00028.pdf` | CC BY 4.0, Musca et al. | none |
+| `wamces_*.dat`, `wamces_*.dst`, `wamces_*.cfg`, `reference/` | CC BY 4.0; adapted from the WAMCES model by SPS-L | converted from the MATLAB/Simulink tables to RAMSES and HELIOS records; the device models are those of the RAMSES library, with the two converter approximations given under Status; machine ratings as up-rated by the upstream script; scenario and settings files added |
+| `README.md`, `CLAUDE.md`, `PaperReplication.ipynb` | CC BY 4.0, SPS-L | |
+| `tools/` | Apache-2.0, SPS-L (`tools/LICENSE`) | |
+
+The full text of CC BY 4.0 is in `LICENSE`. Reuse of the data files requires credit to the original authors with the reference above and a statement of any further change. The authors of the original model have not reviewed or endorsed this conversion.
 
 ## Authors
 
